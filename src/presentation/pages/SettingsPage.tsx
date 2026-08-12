@@ -17,7 +17,7 @@ import { useTheme } from "@/presentation/theme/useTheme";
 import { InstallAppCard } from "@/presentation/components/InstallAppCard";
 import { clearSheetProvider } from "@/application/repositoryProvider";
 import { GoogleAuthError } from "@/infrastructure/google/googleApiFetch";
-import { clearAccessToken } from "@/services/googleAuth";
+import { signOut as signOutOfGoogle } from "@/services/googleAuth";
 import { useAuthStore } from "@/store/authStore";
 import { useSpreadsheetStore } from "@/store/spreadsheetStore";
 import { groupLocations, locationLeaf, shouldShowGroupLabel } from "@/lib/locationFormat";
@@ -63,7 +63,7 @@ export function SettingsPage() {
   }
 
   function handleSignOut() {
-    clearAccessToken();
+    signOutOfGoogle();
     clearUser();
     clearSheetProvider();
     qc.clear();

@@ -45,14 +45,14 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          // Sheets/Drive/OpenFoodFacts/GIS data must never be served stale
-          // from cache — this app has no offline mode by design.
+          // Sheets/Drive/OpenFoodFacts/lealtek-api data must never be served
+          // stale from cache — this app has no offline mode by design.
           runtimeCaching: [
             {
               urlPattern: ({ url }) =>
                 url.hostname.endsWith("googleapis.com") ||
                 url.hostname.endsWith("openfoodfacts.org") ||
-                url.hostname === "accounts.google.com",
+                url.hostname === "api.lealtek.com",
               handler: "NetworkOnly",
             },
           ],
