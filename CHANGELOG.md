@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   collapsible sections by category, alphabetically sorted (pt-BR) both
   across sections and within each one; the collapsed/expanded state of each
   section is remembered across visits.
-- "Concluir todos" button on the shopping list's "Para comprar" section
+- "Concluir todos" button next to the shopping list's "No carrinho" section
   moves every remaining item into the cart at once (respecting each item's
   chosen purchase quantity), instead of confirming them one by one.
   Backed by a new bulk `InventoryRepository.updateProducts()` that writes

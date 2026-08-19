@@ -75,20 +75,9 @@ export function ShoppingListPage() {
           <>
             {remaining.length > 0 && (
               <section>
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    Para comprar
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={completeAll}
-                    disabled={updateProducts.isPending}
-                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
-                  >
-                    <CheckCheck className="size-3.5" strokeWidth={2.5} />
-                    Concluir todos
-                  </button>
-                </div>
+                <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  Para comprar
+                </h2>
                 <div className="space-y-4 animate-slide-up">
                   {remainingGroups.map((group) => (
                     <CollapsibleSection
@@ -114,11 +103,24 @@ export function ShoppingListPage() {
               </div>
             )}
 
-            {inCart.length > 0 && (
+            {(inCart.length > 0 || remaining.length > 0) && (
               <section>
-                <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                  No carrinho ({inCart.length})
-                </h2>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                    No carrinho ({inCart.length})
+                  </h2>
+                  {remaining.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={completeAll}
+                      disabled={updateProducts.isPending}
+                      className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
+                    >
+                      <CheckCheck className="size-3.5" strokeWidth={2.5} />
+                      Concluir todos
+                    </button>
+                  )}
+                </div>
                 <div className="space-y-4">
                   {inCartGroups.map((group) => (
                     <CollapsibleSection
