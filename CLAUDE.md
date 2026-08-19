@@ -45,6 +45,9 @@ presentation → hooks → domain ← infrastructure
 | `src/domain/schemas.ts`                                   | Zod — input sanitization (strips HTML tags/control chars)                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `src/domain/lookup.ts`                                    | `resolveName()` — resolves a `categoryId`/`locationId` to its display name                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `src/lib/locationFormat.ts`                               | Hierarchical location name helpers (`"Cozinha > Geladeira"` → breadcrumb/grouping)                                                                                                                                                                                                                                                                                                                                                                                            |
+| `src/lib/productGrouping.ts`                               | `groupByCategory()` — groups products by `categoryId` into `ProductGroup[]`, alphabetically sorted (pt-BR) both across groups and within each group; used by `InventoryPage` and `ShoppingListPage`                                                                                                                                                                                                                                                                          |
+| `src/store/collapsedSectionsStore.ts`                      | Zustand+persist: which category sections are collapsed, keyed by a caller-chosen id (e.g. `"inventory:<categoryId>"`, `"shopping:remaining:<categoryId>"`) — shared by `CollapsibleSection`                                                                                                                                                                                                                                                                                  |
+| `src/presentation/components/CollapsibleSection.tsx`       | Collapsible category section (wraps `components/ui/collapsible.tsx`), persists open/closed state per `sectionKey` via `collapsedSectionsStore`                                                                                                                                                                                                                                                                                                                                |
 | `src/application/repositoryProvider.ts`                   | Singleton factory, cached by `spreadsheetId`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `src/hooks/queries.ts`                                    | All TanStack Query hooks + mutations; quantity increments are debounced                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `src/services/config.ts`                                  | Reads `VITE_LEALTEK_API_URL` (the shared auth/backend base URL)                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -118,6 +121,12 @@ everything except `/setup` itself. Unknown paths redirect to `/404`.
   `products` header row (patches it in place if out of date) on first use per
   repository instance; any new product field needs no extra wiring for this,
   but the append-only rule above still applies.
+- Both `/` and `/compras` render their product list as **collapsible sections
+  grouped by category** (`groupByCategory()`, `CollapsibleSection`), alphabetically
+  sorted (pt-BR) across sections and within each one. `/compras` groups the "Para
+  comprar" and "No carrinho" subsets independently, so the same category can appear
+  as a section in both. Collapsed/expanded state persists per section
+  (`collapsedSectionsStore`), defaulting to expanded.
 
 ### Adding mutations
 
@@ -127,11 +136,16 @@ the spreadsheet after a 600ms debounce, flushed on `visibilitychange`/`beforeunl
 — this avoids one Sheets API request per tap. Every other mutation
 (`useToggleFavorite`, `useSetInCart`, `useUpdateProduct`, etc.) follows the standard
 `onMutate` optimistic update / `onError` rollback / `onSettled` invalidate pattern.
-Every hook-level `onError` in this file goes through the shared `onErrorToast()`
-helper, which skips `GoogleAuthError` (see `googleApiFetch.ts`) — that case is
-already surfaced once, globally, by the reconnect toast wired in `main.tsx`. Any
-call-site `onError` override (e.g. in `SettingsPage.tsx`) must do the same check to
-avoid a duplicate, generic-text toast on top of the reconnect one.
+`useUpdateProducts()` is the bulk variant — one optimistic cache patch plus one
+`InventoryRepository.updateProducts()` round-trip for several products at once (e.g.
+"Concluir todos" in the shopping list), instead of one `useSetInCart`/`useUpdateProduct`
+call per product; `GoogleSheetsRepository` implements it with a single Sheets
+`values:batchUpdate` request. Every hook-level `onError` in this file goes through
+the shared `onErrorToast()` helper, which skips `GoogleAuthError` (see
+`googleApiFetch.ts`) — that case is already surfaced once, globally, by the reconnect
+toast wired in `main.tsx`. Any call-site `onError` override (e.g. in
+`SettingsPage.tsx`) must do the same check to avoid a duplicate, generic-text toast on
+top of the reconnect one.
 
 ### Environment variables
 

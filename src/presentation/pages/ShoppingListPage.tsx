@@ -1,10 +1,19 @@
 import { useMemo } from "react";
-import { PartyPopper } from "lucide-react";
+import { CheckCheck, PartyPopper } from "lucide-react";
+import { toast } from "sonner";
 import { ShoppingRow } from "@/presentation/components/ShoppingRow";
-import { needsShopping, useProducts } from "@/hooks/queries";
+import { CollapsibleSection } from "@/presentation/components/CollapsibleSection";
+import { needsShopping, useCategories, useProducts, useUpdateProducts } from "@/hooks/queries";
+import { useShoppingListStore } from "@/store/shoppingListStore";
+import { groupByCategory } from "@/lib/productGrouping";
+import type { Product } from "@/domain/types";
 
 export function ShoppingListPage() {
   const { data: products = [] } = useProducts();
+  const { data: categories = [] } = useCategories();
+  const updateProducts = useUpdateProducts();
+  const targetQuantities = useShoppingListStore((s) => s.targetQuantities);
+  const clearTarget = useShoppingListStore((s) => s.clearTarget);
 
   const list = useMemo(
     () => products.filter((p) => needsShopping(p) || p.wanted || p.inCart),
@@ -15,6 +24,29 @@ export function ShoppingListPage() {
   const total = list.length;
   const progress = total === 0 ? 0 : Math.round((inCart.length / total) * 100);
   const done = total > 0 && remaining.length === 0;
+
+  const remainingGroups = useMemo(
+    () => groupByCategory(remaining, categories),
+    [remaining, categories],
+  );
+  const inCartGroups = useMemo(() => groupByCategory(inCart, categories), [inCart, categories]);
+
+  const completeAll = () => {
+    const targetFor = (p: Product) => {
+      const missing = Math.max(0, p.idealQuantity - p.quantity);
+      return targetQuantities[p.id] ?? missing;
+    };
+    const patches = remaining.map((p) => ({
+      id: p.id,
+      patch: { inCart: true, quantity: p.quantity + targetFor(p), wanted: false },
+    }));
+    updateProducts.mutate(patches, {
+      onSuccess: () => {
+        remaining.forEach((p) => clearTarget(p.id));
+        toast.success("Todos os itens foram para o carrinho");
+      },
+    });
+  };
 
   return (
     <>
@@ -43,12 +75,34 @@ export function ShoppingListPage() {
           <>
             {remaining.length > 0 && (
               <section>
-                <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                  Para comprar
-                </h2>
-                <div className="space-y-2 animate-slide-up lg:space-y-3">
-                  {remaining.map((p) => (
-                    <ShoppingRow key={p.id} product={p} />
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                    Para comprar
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={completeAll}
+                    disabled={updateProducts.isPending}
+                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-accent/20 disabled:opacity-50"
+                  >
+                    <CheckCheck className="size-3.5" strokeWidth={2.5} />
+                    Concluir todos
+                  </button>
+                </div>
+                <div className="space-y-4 animate-slide-up">
+                  {remainingGroups.map((group) => (
+                    <CollapsibleSection
+                      key={group.key}
+                      sectionKey={`shopping:remaining:${group.key}`}
+                      title={group.label}
+                      count={group.products.length}
+                    >
+                      <div className="space-y-2 lg:space-y-3">
+                        {group.products.map((p) => (
+                          <ShoppingRow key={p.id} product={p} />
+                        ))}
+                      </div>
+                    </CollapsibleSection>
                   ))}
                 </div>
               </section>
@@ -65,9 +119,20 @@ export function ShoppingListPage() {
                 <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
                   No carrinho ({inCart.length})
                 </h2>
-                <div className="space-y-2 lg:space-y-3">
-                  {inCart.map((p) => (
-                    <ShoppingRow key={p.id} product={p} />
+                <div className="space-y-4">
+                  {inCartGroups.map((group) => (
+                    <CollapsibleSection
+                      key={group.key}
+                      sectionKey={`shopping:cart:${group.key}`}
+                      title={group.label}
+                      count={group.products.length}
+                    >
+                      <div className="space-y-2 lg:space-y-3">
+                        {group.products.map((p) => (
+                          <ShoppingRow key={p.id} product={p} />
+                        ))}
+                      </div>
+                    </CollapsibleSection>
                   ))}
                 </div>
               </section>

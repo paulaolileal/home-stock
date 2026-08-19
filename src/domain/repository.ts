@@ -9,6 +9,13 @@ export interface InventoryRepository {
   getProducts(): Promise<Product[]>;
   createProduct(input: Omit<Product, "id" | "updatedAt">): Promise<Product>;
   updateProduct(id: string, patch: Partial<Omit<Product, "id">>): Promise<Product>;
+  /**
+   * Updates several products in a single backend round-trip (e.g. "complete all"
+   * in the shopping list) instead of one request per product.
+   */
+  updateProducts(
+    patches: { id: string; patch: Partial<Omit<Product, "id">> }[],
+  ): Promise<Product[]>;
   deleteProduct(id: string): Promise<void>;
 
   // categories

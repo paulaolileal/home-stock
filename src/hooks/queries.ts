@@ -155,6 +155,35 @@ export function useSetInCart() {
   });
 }
 
+/**
+ * Bulk product update (e.g. "complete all" in the shopping list) — a single
+ * backend round-trip instead of one mutation per product.
+ */
+export function useUpdateProducts() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patches: { id: string; patch: Partial<Omit<Product, "id">> }[]) =>
+      repo().updateProducts(patches),
+    onMutate: async (patches) => {
+      await qc.cancelQueries({ queryKey: qk.products });
+      const previous = qc.getQueryData<Product[]>(qk.products);
+      const patchById = new Map(patches.map((p) => [p.id, p.patch]));
+      qc.setQueryData<Product[]>(qk.products, (old) =>
+        old?.map((p) => {
+          const patch = patchById.get(p.id);
+          return patch ? { ...p, ...patch } : p;
+        }),
+      );
+      return { previous };
+    },
+    onError: (e: Error, _vars, context) => {
+      onErrorToast(e);
+      if (context?.previous) qc.setQueryData(qk.products, context.previous);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.products }),
+  });
+}
+
 const DEBOUNCE_MS = 600;
 const pendingSyncs = new Map<string, ReturnType<typeof setTimeout>>();
 

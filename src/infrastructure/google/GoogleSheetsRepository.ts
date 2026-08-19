@@ -216,6 +216,57 @@ export class GoogleSheetsRepository implements InventoryRepository {
     return updated;
   }
 
+  /**
+   * Bulk variant of `updateProduct`: reads the sheet once, then writes every
+   * changed row in a single `values:batchUpdate` request (e.g. "mark all as
+   * purchased" in the shopping list) instead of one full read+write per product.
+   */
+  async updateProducts(
+    patches: { id: string; patch: Partial<Omit<Product, "id">> }[],
+  ): Promise<Product[]> {
+    if (patches.length === 0) return [];
+
+    await this.ensureProductHeaders();
+    const rows = await this.getValues(SHEETS.products);
+    const headers = rows[0]?.map((h) => h.trim()) ?? [];
+    const idColIdx = headers.indexOf("product_id");
+    if (idColIdx < 0) throw new Error(`Cabeçalho product_id não encontrado em ${SHEETS.products}`);
+
+    const rowIndexById = new Map<string, number>();
+    for (let i = 1; i < rows.length; i++) {
+      const id = rows[i][idColIdx];
+      if (id) rowIndexById.set(id, i + 1); // 1-indexed
+    }
+    const currentById = new Map(
+      this.rowsToObjects(rows)
+        .filter((r) => !!r.product_id)
+        .map((r) => this.rowToProduct(r))
+        .map((p) => [p.id, p] as const),
+    );
+
+    const now = new Date().toISOString();
+    const updated: Product[] = [];
+    const data: { range: string; values: (string | number)[][] }[] = [];
+    for (const { id, patch } of patches) {
+      const current = currentById.get(id);
+      const rowIdx = rowIndexById.get(id);
+      if (!current || !rowIdx) throw new Error(`Produto ${id} não encontrado`);
+      const merged: Product = { ...current, ...patch, id, updatedAt: now };
+      data.push({
+        range: `${SHEETS.products}!A${rowIdx}:${columnLetter(PRODUCT_HEADERS.length)}${rowIdx}`,
+        values: [this.productToRow(merged)],
+      });
+      updated.push(merged);
+    }
+
+    await this.request("/values:batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }),
+    });
+
+    return updated;
+  }
+
   async deleteProduct(id: string): Promise<void> {
     await this.deleteRow(SHEETS.products, "product_id", id);
   }

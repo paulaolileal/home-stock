@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, Star } from "lucide-react";
 import { ProductCard } from "@/presentation/components/ProductCard";
+import { CollapsibleSection } from "@/presentation/components/CollapsibleSection";
 import {
   needsShopping,
   useCategories,
@@ -9,6 +10,7 @@ import {
   useProducts,
 } from "@/hooks/queries";
 import { resolveName, withEmoji } from "@/domain/lookup";
+import { groupByCategory } from "@/lib/productGrouping";
 
 export function InventoryPage() {
   const { data: products = [], isLoading } = useProducts();
@@ -31,16 +33,10 @@ export function InventoryPage() {
           (p.notes?.toLowerCase().includes(q) ?? false) ||
           resolveName(categories, p.categoryId).toLowerCase().includes(q) ||
           resolveName(locations, p.locationId).toLowerCase().includes(q),
-      )
-      .sort((a, b) => {
-        // low-stock first, then favorites, then recent
-        const la = needsShopping(a) ? 0 : 1;
-        const lb = needsShopping(b) ? 0 : 1;
-        if (la !== lb) return la - lb;
-        if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
-        return b.updatedAt.localeCompare(a.updatedAt);
-      });
+      );
   }, [products, query, categoryId, onlyFav, categories, locations]);
+
+  const groups = useMemo(() => groupByCategory(filtered, categories), [filtered, categories]);
 
   const lowCount = products.filter(needsShopping).length;
 
@@ -109,9 +105,20 @@ export function InventoryPage() {
         ) : filtered.length === 0 ? (
           <EmptyState />
         ) : (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3 animate-slide-up [animation-delay:160ms]">
-            {filtered.map((p) => (
-              <ProductCard key={p.id} product={p} onIncrement={incrementProduct} />
+          <div className="space-y-5 animate-slide-up [animation-delay:160ms]">
+            {groups.map((group) => (
+              <CollapsibleSection
+                key={group.key}
+                sectionKey={`inventory:${group.key}`}
+                title={group.label}
+                count={group.products.length}
+              >
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+                  {group.products.map((p) => (
+                    <ProductCard key={p.id} product={p} onIncrement={incrementProduct} />
+                  ))}
+                </div>
+              </CollapsibleSection>
             ))}
           </div>
         )}
