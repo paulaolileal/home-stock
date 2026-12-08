@@ -56,7 +56,7 @@ export function SettingsPage() {
 
   function handleSwitchSpreadsheet() {
     if (!user) return;
-    clearSpreadsheetId(user.email);
+    clearSpreadsheetId(user);
     clearSheetProvider();
     qc.clear();
     navigate("/setup");

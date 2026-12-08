@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
-import { getAccessToken, signIn, silentSignIn, getCurrentUserInfo } from "@/services/googleAuth";
+import {
+  ensureAccessToken,
+  getAccessToken,
+  signIn,
+  getCurrentUserInfo,
+} from "@/services/googleAuth";
+import type { UserInfo } from "@/services/googleAuth";
 import { isInAppBrowser } from "@/services/inAppBrowser";
 import { OpenInBrowserPrompt } from "@/presentation/components/OpenInBrowserPrompt";
 import { useAuthStore } from "@/store/authStore";
@@ -33,55 +39,64 @@ function GoogleIcon() {
 export function LoginPage() {
   const navigate = useNavigate();
   const { user, setUser } = useAuthStore();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => !(user && getAccessToken()));
   const [error, setError] = useState<string | null>(null);
 
-  function redirectAfterLogin(email: string) {
-    const hasSpreadsheet = !!useSpreadsheetStore.getState().byEmail[email];
+  function redirectAfterLogin(info: UserInfo) {
+    const hasSpreadsheet = !!useSpreadsheetStore.getState().getSpreadsheetId(info);
     navigate(hasSpreadsheet ? "/" : "/setup", { replace: true });
   }
 
   useEffect(() => {
-    if (getAccessToken() && !user) {
-      // A valid access_token exists locally but the profile store doesn't —
-      // this is the moment right after landing back from a redirect-based
-      // sign-in (lealtek-api's /api/auth/callback). Hydrate the profile.
-      setLoading(true);
-      getCurrentUserInfo().then((info) => {
-        if (info) {
-          setUser(info);
-          redirectAfterLogin(info.email);
-        } else {
-          setLoading(false);
-        }
-      });
-      return;
-    }
-    if (!user || getAccessToken()) return;
+    // Fast path: already fully signed in (Supabase session + cached Drive
+    // token) — nothing to hydrate, render <Navigate> below.
+    if (user && getAccessToken()) return;
+
+    let cancelled = false;
     setLoading(true);
-    silentSignIn().then((info) => {
-      if (info) {
-        setUser(info);
-        redirectAfterLogin(info.email);
-      } else {
+
+    // Reads the Supabase Auth session — either restored from a previous
+    // visit, or just exchanged from the `?code=...` left in the URL by the
+    // redirect back from signInWithOAuth(). Then makes sure a Drive
+    // access_token can actually be obtained (consent may be missing/revoked
+    // even with a valid Supabase session).
+    (async () => {
+      const info = await getCurrentUserInfo();
+      if (cancelled) return;
+      if (!info) {
         setLoading(false);
+        return;
       }
-    });
+      setUser(info);
+
+      const token = await ensureAccessToken();
+      if (cancelled) return;
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      redirectAfterLogin(info);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (user && getAccessToken()) {
-    const hasSpreadsheet = !!useSpreadsheetStore.getState().byEmail[user.email];
+    const hasSpreadsheet = !!useSpreadsheetStore.getState().getSpreadsheetId(user);
     return <Navigate to={hasSpreadsheet ? "/" : "/setup"} replace />;
   }
 
   function handleSignIn() {
-    // signIn() navigates the whole tab away to lealtek-api's login endpoint
-    // — there's nothing to await here, the profile gets hydrated by the
+    // signIn() navigates the whole tab away to Google via Supabase Auth —
+    // there's nothing to await here, the profile gets hydrated by the
     // effect above once the browser lands back on this page.
     setError(null);
     setLoading(true);
-    signIn();
+    void signIn();
   }
 
   return (

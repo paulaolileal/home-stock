@@ -5,10 +5,10 @@ import { useSpreadsheetStore } from "@/store/spreadsheetStore";
 let cached: { id: string; repo: GoogleSheetsRepository } | null = null;
 
 export function getSheetProvider(): GoogleSheetsRepository {
-  const email = useAuthStore.getState().user?.email;
-  if (!email) throw new Error("Usuário não autenticado");
+  const user = useAuthStore.getState().user;
+  if (!user) throw new Error("Usuário não autenticado");
 
-  const spreadsheetId = useSpreadsheetStore.getState().byEmail[email];
+  const spreadsheetId = useSpreadsheetStore.getState().getSpreadsheetId(user);
   if (!spreadsheetId) throw new Error("Planilha não configurada");
 
   if (cached?.id === spreadsheetId) return cached.repo;

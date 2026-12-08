@@ -52,7 +52,7 @@ export function SetupPage() {
       const folderId = await drive.getOrCreateFolder(FOLDER_NAME);
       await drive.moveToFolder(spreadsheetId, folderId);
 
-      setSpreadsheetId(user.email, spreadsheetId);
+      setSpreadsheetId(user, spreadsheetId);
       clearSheetProvider();
       qc.clear();
       navigate("/", { replace: true });

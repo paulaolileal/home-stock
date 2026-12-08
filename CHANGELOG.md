@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Migrated login from `lealtek-api`'s own Code+PKCE flow to Supabase Auth
+  (GoTrue), the identity provider shared with the rest of the LealTEK
+  ecosystem. Google Drive access (reading/writing the user's spreadsheet)
+  is now a separate concern: the Drive `refresh_token`/`access_token` is
+  persisted and renewed by `lealtek-api`'s new `/api/auth/drive-token` and
+  `/api/auth/drive-access-token` routes, keyed by the Supabase user's uuid.
+  `home-stock` is the pilot app for this migration. `spreadsheetStore` now
+  keys by the Supabase user id (`byUserId`), falling back to the legacy
+  per-email map (`byEmail`) for accounts linked before the migration.
+
 ### Added
 
 - Inventory (`/`) and shopping list (`/compras`) now group products into
